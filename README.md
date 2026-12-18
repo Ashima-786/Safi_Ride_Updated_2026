@@ -2,6 +2,12 @@
 
 SafeRide AI is a personal ride-safety and emergency response application featuring a mobile rider interface, a Wear OS smartwatch companion view, a Guardian dashboard, and a Node.js/Express backend with MongoDB and Twilio Verify OTP authentication.
 
+## Live Deployment
+
+- **Frontend App**: https://saferide-ai-frontend.onrender.com
+- **Backend API**: https://saferide-ai-backend.onrender.com
+- **Health Check**: https://saferide-ai-backend.onrender.com/api/health
+
 ## Features
 
 - **Global Phone Auth & OTP**: International country-code selector and E.164 phone validation with account registration, login, and SMS OTP verification powered by Twilio Verify and MongoDB.
