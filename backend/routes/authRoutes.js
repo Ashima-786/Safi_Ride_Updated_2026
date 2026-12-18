@@ -4,28 +4,69 @@ const twilio = require("twilio");
 
 const router = express.Router();
 
-const client = twilio(
-  process.env.TWILIO_ACCOUNT_SID,
-  process.env.TWILIO_AUTH_TOKEN
-);
+function getTwilioConfig() {
+  const accountSid = process.env.TWILIO_ACCOUNT_SID;
+  const authToken = process.env.TWILIO_AUTH_TOKEN;
+  const verifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
 
-const verifyServiceSid = process.env.TWILIO_VERIFY_SERVICE_SID;
+  if (!accountSid || !authToken || !verifyServiceSid) {
+    return null;
+  }
+
+  return {
+    client: twilio(accountSid, authToken),
+    verifyServiceSid,
+  };
+}
+
+/**
+ * Normalizes a phone number to E.164 format (e.g. +14155552671).
+ * Accepts full E.164 strings (+...), separate countryCode + phone, or legacy 10-digit numbers.
+ */
+function normalizePhone(rawPhone, countryCode) {
+  if (!rawPhone || typeof rawPhone !== "string") return null;
+  const trimmed = rawPhone.trim();
+
+  let candidate;
+  if (trimmed.startsWith("+")) {
+    candidate = `+${trimmed.replace(/\D/g, "")}`;
+  } else if (countryCode) {
+    const dial = String(countryCode).replace(/\D/g, "");
+    const local = trimmed.replace(/\D/g, "").replace(/^0+/, "");
+    candidate = `+${dial}${local}`;
+  } else {
+    const digits = trimmed.replace(/\D/g, "");
+    // Preserve backward compatibility for legacy 10-digit payloads without a country code
+    candidate = digits.length === 10 ? `+91${digits}` : `+${digits}`;
+  }
+
+  if (!/^\+[1-9]\d{6,14}$/.test(candidate)) {
+    return null;
+  }
+  return candidate;
+}
 
 // SEND OTP
 router.post("/send-otp", async (req, res) => {
   try {
-    const { phone } = req.body;
+    const { phone, countryCode } = req.body;
+    const formattedPhone = normalizePhone(phone, countryCode);
 
-    if (!phone || phone.length !== 10) {
+    if (!formattedPhone) {
       return res.status(400).json({
-        message: "Valid 10-digit phone number is required",
+        message: "Valid international phone number (with country code) is required",
       });
     }
 
-    const formattedPhone = `+91${phone}`;
+    const twilioConfig = getTwilioConfig();
+    if (!twilioConfig) {
+      return res.status(503).json({
+        message: "OTP service is not configured on the server",
+      });
+    }
 
-    const verification = await client.verify.v2
-      .services(verifyServiceSid)
+    const verification = await twilioConfig.client.verify.v2
+      .services(twilioConfig.verifyServiceSid)
       .verifications.create({
         to: formattedPhone,
         channel: "sms",
@@ -33,6 +74,7 @@ router.post("/send-otp", async (req, res) => {
 
     res.status(200).json({
       message: "OTP sent successfully",
+      phone: formattedPhone,
       status: verification.status,
     });
   } catch (error) {
@@ -47,18 +89,24 @@ router.post("/send-otp", async (req, res) => {
 // VERIFY OTP
 router.post("/verify-otp", async (req, res) => {
   try {
-    const { phone, otp } = req.body;
+    const { phone, countryCode, otp } = req.body;
+    const formattedPhone = normalizePhone(phone, countryCode);
 
-    if (!phone || !otp) {
+    if (!formattedPhone || !otp) {
       return res.status(400).json({
-        message: "Phone and OTP are required",
+        message: "Valid phone number and OTP are required",
       });
     }
 
-    const formattedPhone = `+91${phone}`;
+    const twilioConfig = getTwilioConfig();
+    if (!twilioConfig) {
+      return res.status(503).json({
+        message: "OTP service is not configured on the server",
+      });
+    }
 
-    const verificationCheck = await client.verify.v2
-      .services(verifyServiceSid)
+    const verificationCheck = await twilioConfig.client.verify.v2
+      .services(twilioConfig.verifyServiceSid)
       .verificationChecks.create({
         to: formattedPhone,
         code: otp,
@@ -86,15 +134,18 @@ router.post("/verify-otp", async (req, res) => {
 // REGISTER
 router.post("/register", async (req, res) => {
   try {
-    const { name, phone, password } = req.body;
+    const { name, phone, countryCode, password } = req.body;
+    const normalizedPhone = normalizePhone(phone, countryCode);
 
-    if (!name || !phone || !password) {
+    if (!name || !normalizedPhone || !password) {
       return res.status(400).json({
-        message: "Name, phone and password are required",
+        message: "Name, valid phone number, and password are required",
       });
     }
 
-    const existingUser = await User.findOne({ phone });
+    const existingUser = await User.findOne({
+      $or: [{ phone: normalizedPhone }, { phone: String(phone).trim() }],
+    });
 
     if (existingUser) {
       return res.status(409).json({
@@ -103,8 +154,8 @@ router.post("/register", async (req, res) => {
     }
 
     const user = await User.create({
-      name,
-      phone,
+      name: String(name).trim(),
+      phone: normalizedPhone,
       password,
     });
 
@@ -127,8 +178,8 @@ router.post("/register", async (req, res) => {
 // LOGIN
 router.post("/login", async (req, res) => {
   try {
-    const { identifier, phone, name, password } = req.body;
-    const loginValue = identifier || phone || name;
+    const { identifier, phone, countryCode, name, password } = req.body;
+    const loginValue = (identifier || phone || name || "").trim();
 
     if (!loginValue || !password) {
       return res.status(400).json({
@@ -136,9 +187,13 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    const user = await User.findOne({
-      $or: [{ phone: loginValue }, { name: loginValue }],
-    });
+    const normalized = normalizePhone(loginValue, countryCode);
+    const queries = [{ phone: loginValue }, { name: loginValue }];
+    if (normalized) {
+      queries.push({ phone: normalized });
+    }
+
+    const user = await User.findOne({ $or: queries });
 
     if (!user) {
       return res.status(404).json({

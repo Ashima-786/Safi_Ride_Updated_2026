@@ -35,7 +35,15 @@ interface HomeScreenProps {
 export const HomeScreen = ({ onNavigate, onEmergencyTrigger, onLogout }: HomeScreenProps) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showDisconnectedModal, setShowDisconnectedModal] = useState(false);
-  const { user, activeEmergency, isWatchConnected, setIsWatchConnected, triggerEmergency } = useEmergency();
+  const {
+    user,
+    activeEmergency,
+    isWatchConnected,
+    setIsWatchConnected,
+    triggerEmergency,
+    currentLocation,
+    recentRides,
+  } = useEmergency();
 
   // Show modal when watch disconnects
   useEffect(() => {
@@ -185,9 +193,11 @@ export const HomeScreen = ({ onNavigate, onEmergencyTrigger, onLogout }: HomeScr
         {/* Location label */}
         <div className="absolute bottom-3 left-3 right-3">
           <div className="bg-card/90 backdrop-blur-sm rounded-xl px-3 py-2 flex items-center gap-2">
-            <MapPin className="text-accent" size={16} />
-            <div>
-              <p className="text-xs font-medium text-foreground">Current Live Location, Krishnan Koil</p>
+            <MapPin className="text-accent shrink-0" size={16} />
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-foreground truncate">
+                {currentLocation.label}
+              </p>
             </div>
           </div>
         </div>
@@ -220,32 +230,36 @@ export const HomeScreen = ({ onNavigate, onEmergencyTrigger, onLogout }: HomeScr
       {/* Recent rides */}
       <div className="px-6 flex-1">
         <h2 className="text-sm font-semibold text-muted-foreground mb-3">Recent Rides</h2>
-        <div className="space-y-2">
-          {[
-            { from: "College", to: "Coimbatore", time: "Yesterday, 9:15 AM", safe: true },
-            { from: "Home", to: "Tiruvalla Medical College", time: "Jan 12, 6:30 PM", safe: true },
-            { from: "College", to: "Thiruvalla Bus Stand", time: "Jan 10, 4:45 PM", safe: true },
-          ].map((ride, index) => (
-            <motion.div
-              key={index}
-              className="glass-card p-3 flex items-center gap-3"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.5 + index * 0.1 }}
-            >
-              <div className="w-9 h-9 rounded-full bg-success/20 flex items-center justify-center">
-                <Shield className="text-success" size={16} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{ride.to}</p>
-                <p className="text-[10px] text-muted-foreground">{ride.time}</p>
-              </div>
-              <div className="flex items-center gap-1 text-success text-[10px]">
-                <span>Safe</span>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        {recentRides.length > 0 ? (
+          <div className="space-y-2">
+            {recentRides.map((ride, index) => (
+              <motion.div
+                key={`${ride.to}-${index}`}
+                className="glass-card p-3 flex items-center gap-3"
+                initial={{ opacity: 0, x: -20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 + index * 0.08 }}
+              >
+                <div className="w-9 h-9 rounded-full bg-success/20 flex items-center justify-center">
+                  <Shield className="text-success" size={16} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{ride.to}</p>
+                  <p className="text-[10px] text-muted-foreground">{ride.time}</p>
+                </div>
+                <div className="flex items-center gap-1 text-success text-[10px]">
+                  <span>{ride.safe ? "Safe" : "Caution"}</span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        ) : (
+          <div className="glass-card p-4 text-center">
+            <p className="text-xs text-muted-foreground">
+              No recent rides yet. Enter a destination above to start a monitored ride.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Bottom padding for home indicator */}

@@ -74,9 +74,7 @@ export const GuardiansScreen = ({ onBack }: GuardiansScreenProps) => {
       {/* Guardians List */}
       <div className="flex-1 px-6">
         <div className="space-y-3">
-          {guardians
-  .filter((g) => g.id && !g.id.startsWith("guardian-"))
-  .map((guardian, index) => (
+          {guardians.map((guardian, index) => (
             <motion.div
               key={guardian.id}
               className={`glass-card p-4 ${!guardian.isActive ? 'opacity-60' : ''}`}

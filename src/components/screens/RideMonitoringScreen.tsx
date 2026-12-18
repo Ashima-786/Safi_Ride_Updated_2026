@@ -1,13 +1,8 @@
 import { motion } from "framer-motion";
-import {
-  Shield,
-  Users,
-  AlertTriangle,
-  Phone,
-  ArrowLeft
-} from "lucide-react";
+import { Shield, Users, AlertTriangle, Phone, ArrowLeft } from "lucide-react";
 import { WatchIcon } from "@/components/icons/WatchIcon";
 import MapView from "@/components/maps/MapView";
+import { useEmergency } from "@/context/EmergencyContext";
 
 interface RideMonitoringScreenProps {
   onAlert: () => void;
@@ -20,17 +15,25 @@ export const RideMonitoringScreen = ({
   onSOS,
   onBack,
 }: RideMonitoringScreenProps) => {
+  const { selectedDestination, selectedRoute, guardians, isWatchConnected } =
+    useEmergency();
+
+  const activeGuardianCount = guardians.filter((g) => g.isActive).length;
+  const safetyScore = selectedRoute?.safetyScore ?? 92;
+  const etaText = selectedRoute?.time || "Live ETA";
+  const destinationText = selectedDestination?.address || "Destination";
+
   return (
     <motion.div
       className="flex flex-col min-h-full relative"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
     >
-      {/* 🔥 REAL GOOGLE MAP BACKGROUND */}
+      {/* REAL GOOGLE MAP BACKGROUND */}
       <div className="absolute inset-0">
         <MapView />
 
-        {/* Overlay to match your UI theme */}
+        {/* Overlay to match UI theme */}
         <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background pointer-events-none" />
       </div>
 
@@ -69,7 +72,7 @@ export const RideMonitoringScreen = ({
                   Ride Actively Monitored
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Safety score: 94%
+                  Safety score: {safetyScore}%
                 </p>
               </div>
             </div>
@@ -93,13 +96,17 @@ export const RideMonitoringScreen = ({
         animate={{ y: 0, opacity: 1 }}
       >
         <div className="glass-card p-3 flex-1 flex items-center gap-2">
-          <WatchIcon connected size={18} />
-          <span className="text-xs text-foreground">Wear OS Active</span>
+          <WatchIcon connected={isWatchConnected} size={18} />
+          <span className="text-xs text-foreground">
+            {isWatchConnected ? "Wear OS Active" : "Mobile Safety"}
+          </span>
         </div>
 
         <div className="glass-card p-3 flex-1 flex items-center gap-2">
           <Users className="text-primary" size={18} />
-          <span className="text-xs text-foreground">2 Guardians</span>
+          <span className="text-xs text-foreground">
+            {activeGuardianCount} Guardian{activeGuardianCount !== 1 ? "s" : ""}
+          </span>
         </div>
       </motion.div>
 
@@ -112,18 +119,18 @@ export const RideMonitoringScreen = ({
         animate={{ y: 0, opacity: 1 }}
       >
         <div className="glass-card p-4">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-center justify-between gap-4">
+            <div className="shrink-0">
               <p className="text-xs text-muted-foreground">Arriving in</p>
-              <p className="text-2xl font-display font-bold text-foreground">
-                12 min
+              <p className="text-xl font-display font-bold text-foreground">
+                {etaText}
               </p>
             </div>
 
-            <div className="text-right">
+            <div className="text-right min-w-0">
               <p className="text-xs text-muted-foreground">Destination</p>
-              <p className="text-sm font-medium text-foreground">
-                Coimbatore Station
+              <p className="text-sm font-medium text-foreground truncate">
+                {destinationText}
               </p>
             </div>
           </div>

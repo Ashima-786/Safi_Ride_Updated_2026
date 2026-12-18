@@ -4,8 +4,8 @@ SafeRide AI is a personal ride-safety and emergency response application featuri
 
 ## Features
 
-- **User Authentication & Phone OTP**: Account registration, login, and SMS OTP verification powered by Twilio Verify and MongoDB.
-- **Route Safety Analysis & Ride Monitoring**: Compare routes with safety scores and risk indicators, monitor active rides on Google Maps, and receive unsafe-zone alerts.
+- **Global Phone Auth & OTP**: International country-code selector and E.164 phone validation with account registration, login, and SMS OTP verification powered by Twilio Verify and MongoDB.
+- **Dynamic Global Route Safety & Ride Monitoring**: Search any destination worldwide, compare route alternatives via Google Maps Directions API with safety scores, monitor live GPS location, and trigger unsafe-zone alerts.
 - **Multi-Type Emergency SOS**: Trigger **Crash**, **Harassment**, or **Health** alerts with SOS countdown, active emergency tracking, fake-call screen, and resolution flow.
 - **Guardian Management & Dashboard**: Add, update, and manage trusted emergency contacts via the backend API and switch to the Guardian Dashboard view to acknowledge and monitor alerts.
 - **Wear OS Companion View**: Toggle between mobile and smartwatch frames (`ViewToggle`) to simulate watch pairing and wearable SOS triggers.
@@ -60,6 +60,7 @@ Create the following `.env` files locally (do **not** commit them to version con
 ### Frontend (`.env` in project root)
 
 ```env
+VITE_API_BASE_URL=http://localhost:5000
 VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key
 ```
 
@@ -71,7 +72,19 @@ MONGO_URI=your_mongodb_connection_string
 TWILIO_ACCOUNT_SID=your_twilio_account_sid
 TWILIO_AUTH_TOKEN=your_twilio_auth_token
 TWILIO_VERIFY_SERVICE_SID=your_twilio_verify_service_sid
+CORS_ORIGIN=
 ```
+
+## Deploying Globally on Render
+
+This repository includes a [`render.yaml`](render.yaml) Blueprint that deploys both the Node/Express backend and the Vite React frontend so anyone can use the live link:
+
+1. Push this repo to GitHub and open [Render Dashboard](https://dashboard.render.com).
+2. Click **New + → Blueprint**, select this repository, and apply `render.yaml`.
+3. Provide the prompted secrets:
+   - **Backend (`saferide-ai-backend`)**: `MONGO_URI`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` (and optionally `CORS_ORIGIN` set to your frontend URL, or leave blank to allow all origins).
+   - **Frontend (`saferide-ai-frontend`)**: `VITE_GOOGLE_MAPS_API_KEY` (`VITE_API_BASE_URL` is automatically wired to `saferide-ai-backend`).
+4. Ensure your MongoDB Atlas **Network Access** allows connections from Render (`0.0.0.0/0`).
 
 ## Getting Started
 

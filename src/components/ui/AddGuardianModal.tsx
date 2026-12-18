@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, UserPlus, Phone, Mail, User } from "lucide-react";
 import { Guardian } from "@/types/emergency";
+import { isValidInternationalPhone } from "@/lib/phone";
 
 interface AddGuardianModalProps {
   isOpen: boolean;
@@ -18,8 +19,9 @@ export const AddGuardianModal = ({ isOpen, onClose, onAdd }: AddGuardianModalPro
 
   const handleSubmit = () => {
     if (!name.trim()) return setError("Name is required");
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) return setError("Phone must be 10 digits");
+    if (!isValidInternationalPhone(phone)) {
+      return setError("Enter a valid phone number (7–15 digits with country code)");
+    }
 
     onAdd({
       name: name.trim(),
@@ -102,7 +104,7 @@ export const AddGuardianModal = ({ isOpen, onClose, onAdd }: AddGuardianModalPro
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+91 98765 43210"
+                    placeholder="+1 555 234 5678"
                     className="w-full pl-10 pr-4 py-3 bg-muted rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                   />
                 </div>

@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Loader2,
 } from "lucide-react";
+import { API_ROOT } from "@/lib/apiConfig";
+import { COUNTRY_CODES, formatE164, isValidInternationalPhone } from "@/lib/phone";
 
 interface LoginScreenProps {
   onComplete: (userData: { name: string; phone: string }) => void;
@@ -23,7 +25,7 @@ interface LoginScreenProps {
 type AuthMode = "login" | "signup";
 type SignupStep = "phone" | "otp" | "details" | "success";
 
-const API_BASE = "http://localhost:5000/api/auth";
+const API_BASE = `${API_ROOT}/api/auth`;
 
 // Backend-ready API functions
 async function loginUser(payload: { identifier: string; password: string }) {
@@ -106,6 +108,7 @@ export const LoginScreen = ({ onComplete, initialMode = "login" }: LoginScreenPr
 
   // Signup state
   const [signupStep, setSignupStep] = useState<SignupStep>("phone");
+  const [countryCode, setCountryCode] = useState("+1");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [otp, setOtp] = useState("");
   const [fullName, setFullName] = useState("");
@@ -159,80 +162,82 @@ export const LoginScreen = ({ onComplete, initialMode = "login" }: LoginScreenPr
 };
 
   // ---------- SIGNUP ----------
+  const formattedSignupPhone = formatE164(countryCode, phoneNumber);
+
   const handlePhoneSubmit = async () => {
-  setSignupError("");
+    setSignupError("");
 
-  if (phoneNumber.length !== 10) {
-    setSignupError("Phone number must be 10 digits");
-    return;
-  }
+    if (!isValidInternationalPhone(formattedSignupPhone)) {
+      setSignupError("Enter a valid phone number (7–15 digits)");
+      return;
+    }
 
-  setSignupLoading(true);
+    setSignupLoading(true);
 
-  try {
-    await sendOtp(phoneNumber);
-    setSignupStep("otp");
-  } catch (error: any) {
-    setSignupError(error.message || "Failed to send OTP");
-  } finally {
-    setSignupLoading(false);
-  }
-};
+    try {
+      await sendOtp(formattedSignupPhone);
+      setSignupStep("otp");
+    } catch (error: any) {
+      setSignupError(error.message || "Failed to send OTP");
+    } finally {
+      setSignupLoading(false);
+    }
+  };
 
   const handleOtpSubmit = async () => {
-  setSignupError("");
+    setSignupError("");
 
-  if (otp.length !== 6) {
-    setSignupError("OTP must be 6 digits");
-    return;
-  }
+    if (otp.length !== 6) {
+      setSignupError("OTP must be 6 digits");
+      return;
+    }
 
-  setSignupLoading(true);
+    setSignupLoading(true);
 
-  try {
-    await verifyOtp(phoneNumber, otp);
-    setSignupStep("details");
-  } catch (error: any) {
-    setSignupError(error.message || "Invalid OTP");
-  } finally {
-    setSignupLoading(false);
-  }
-};
+    try {
+      await verifyOtp(formattedSignupPhone, otp);
+      setSignupStep("details");
+    } catch (error: any) {
+      setSignupError(error.message || "Invalid OTP");
+    } finally {
+      setSignupLoading(false);
+    }
+  };
 
   const handleSignupSubmit = async () => {
-  setSignupError("");
+    setSignupError("");
 
-  if (!fullName.trim()) {
-    setSignupError("Enter your full name");
-    return;
-  }
+    if (!fullName.trim()) {
+      setSignupError("Enter your full name");
+      return;
+    }
 
-  if (signupPassword.length < 6) {
-    setSignupError("Password must be at least 6 characters");
-    return;
-  }
+    if (signupPassword.length < 6) {
+      setSignupError("Password must be at least 6 characters");
+      return;
+    }
 
-  if (signupPassword !== confirmPassword) {
-    setSignupError("Passwords do not match");
-    return;
-  }
+    if (signupPassword !== confirmPassword) {
+      setSignupError("Passwords do not match");
+      return;
+    }
 
-  setSignupLoading(true);
+    setSignupLoading(true);
 
-  try {
-    await registerUser({
-      phone: phoneNumber,
-      name: fullName.trim(),
-      password: signupPassword,
-    });
+    try {
+      await registerUser({
+        phone: formattedSignupPhone,
+        name: fullName.trim(),
+        password: signupPassword,
+      });
 
-    setSignupStep("success");
-  } catch (error: any) {
-    setSignupError(error.message || "Registration failed");
-  } finally {
-    setSignupLoading(false);
-  }
-};
+      setSignupStep("success");
+    } catch (error: any) {
+      setSignupError(error.message || "Registration failed");
+    } finally {
+      setSignupLoading(false);
+    }
+  };
 
   const goBackSignup = () => {
     setSignupError("");
@@ -398,27 +403,40 @@ export const LoginScreen = ({ onComplete, initialMode = "login" }: LoginScreenPr
               </h1>
               <p className="text-muted-foreground mb-6">
                 {signupStep === "phone" && "Enter your phone number to begin"}
-                {signupStep === "otp" && `We've sent a 6-digit code to +91 ${phoneNumber}`}
+                {signupStep === "otp" && `We've sent a 6-digit code to ${formattedSignupPhone}`}
                 {signupStep === "details" && "Set up your username and password"}
                 {signupStep === "success" && "Your account has been created"}
               </p>
 
               {signupStep === "phone" && (
                 <>
-                  <div className="relative mb-4">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-muted-foreground">
-                      <Phone size={18} />
-                      <span className="text-sm font-medium">+91</span>
+                  <div className="flex gap-2 mb-4">
+                    <select
+                      aria-label="Country code"
+                      value={countryCode}
+                      onChange={(e) => setCountryCode(e.target.value)}
+                      className="bg-muted/50 border border-border rounded-2xl py-4 px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
+                    >
+                      {COUNTRY_CODES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="relative flex-1">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        <Phone size={18} />
+                      </div>
+                      <input
+                        type="tel"
+                        value={phoneNumber}
+                        onChange={(e) =>
+                          setPhoneNumber(e.target.value.replace(/[^\d+]/g, "").slice(0, 16))
+                        }
+                        placeholder="Phone number"
+                        className="w-full bg-muted/50 border border-border rounded-2xl py-4 pl-11 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
+                      />
                     </div>
-                    <input
-                      type="tel"
-                      value={phoneNumber}
-                      onChange={(e) =>
-                        setPhoneNumber(e.target.value.replace(/\D/g, "").slice(0, 10))
-                      }
-                      placeholder="Enter phone number"
-                      className="w-full bg-muted/50 border border-border rounded-2xl py-4 pl-24 pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all"
-                    />
                   </div>
 
                   <div className="flex items-start gap-3 bg-accent/10 rounded-xl p-4 mb-6">

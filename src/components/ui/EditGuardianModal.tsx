@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Edit3, Phone, Mail, User } from "lucide-react";
 import { Guardian } from "@/types/emergency";
+import { isValidInternationalPhone } from "@/lib/phone";
 
 interface EditGuardianModalProps {
   isOpen: boolean;
@@ -29,8 +30,9 @@ export const EditGuardianModal = ({ isOpen, guardian, onClose, onSave }: EditGua
 
   const handleSave = () => {
     if (!name.trim()) return setError("Name is required");
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 10) return setError("Phone must be 10 digits");
+    if (!isValidInternationalPhone(phone)) {
+      return setError("Enter a valid phone number (7–15 digits with country code)");
+    }
     if (!guardian) return;
     onSave(guardian.id, {
       name: name.trim(),

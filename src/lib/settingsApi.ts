@@ -1,4 +1,6 @@
-const API_BASE = "http://localhost:5000/api/guardians";
+import { API_ROOT } from "@/lib/apiConfig";
+
+const API_BASE = `${API_ROOT}/api/guardians`;
 
 // GET guardians
 export async function getGuardians() {
